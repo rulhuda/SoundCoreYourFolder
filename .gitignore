@@ -1,0 +1,30 @@
+# OS Junk
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# Editor & IDE
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Browser & Local Temp
+.cache/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Project Specific
+# Jika nanti kamu buat file json data lagu sendiri, jangan ignore!
+# Tapi jika ada file backup, bisa tambahkan di bawah:
+*.bak
+*.tmp
+
+# Environment
+.env

@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="id" class="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hybrid Glassmorphism Player</title>
+
+    <script>
+      let savedColor = localStorage.getItem("accentColor") || "#3b82f6";
+      document.documentElement.style.setProperty("--color-accent", savedColor);
+      let rgb = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(savedColor);
+      if (rgb) {
+        document.documentElement.style.setProperty(
+          "--color-accent-rgb",
+          `${parseInt(rgb[1], 16)}, ${parseInt(rgb[2], 16)}, ${parseInt(rgb[3], 16)}`,
+        );
+      }
+      let savedTheme = localStorage.getItem("theme") || "system";
+      if (
+        savedTheme === "dark" ||
+        (savedTheme === "system" &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches)
+      ) {
+        document.documentElement.classList.add("dark");
+      }
+    </script>
+
+    <script src="./js/tailwindcss.min.js"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: { extend: { colors: { accent: "var(--color-accent)" } } },
+      };
+    </script>
+
+    <style>
+      :root {
+        --color-accent: #3b82f6;
+      }
+      body {
+        background: linear-gradient(135deg, #e0e7ff 0%, #fbcfe8 100%);
+        background-attachment: fixed;
+        min-height: 100vh;
+        transition: background 0.3s ease;
+      }
+      html.dark body {
+        background: linear-gradient(135deg, #111827 0%, #312e81 100%);
+      }
+      .glass {
+        background: rgba(255, 255, 255, 0.25);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.1);
+      }
+      html.dark .glass {
+        background: rgba(17, 24, 39, 0.4);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .btn-play {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .btn-play:active {
+        transform: scale(0.9);
+      }
+      .playing-animation {
+        animation: pulse-accent 1.5s infinite;
+      }
+      @keyframes pulse-accent {
+        0% {
+          box-shadow: 0 0 0 0 rgba(var(--color-accent-rgb), 0.7);
+        }
+        70% {
+          box-shadow: 0 0 0 15px rgba(var(--color-accent-rgb), 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(var(--color-accent-rgb), 0);
+        }
+      }
+      .swal2-popup {
+        background: rgba(255, 255, 255, 0.8) !important;
+        backdrop-filter: blur(10px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.3) !important;
+        border-radius: 1rem !important;
+      }
+      html.dark .swal2-popup {
+        background: rgba(31, 41, 55, 0.8) !important;
+      }
+    </style>
+
+    <link rel="stylesheet" href="./css/fontawesome.all.min.css" />
+    <script src="./js/jquery-3.7.1.min.js"></script>
+    <script src="./js/sweetalert2@11.js"></script>
+    <script src="./js/fontawesome.all.min.js"></script>
+  </head>
+  <body class="text-gray-800 dark:text-gray-100 pb-20">
+    <div
+      id="loadingOverlay"
+      class="hidden fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white/60 dark:bg-gray-900/60 backdrop-blur-sm"
+    >
+      <div
+        class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-[color:var(--color-accent)] mb-4"
+      ></div>
+      <p class="font-semibold text-lg text-gray-700 dark:text-gray-200">
+        Sedang memproses folder...
+      </p>
+    </div>
+    <header class="glass sticky top-0 z-50 p-4 mb-6">
+      <div
+        class="max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4"
+      >
+        <h1 class="text-2xl font-bold tracking-wider">
+          SoundCore<span class="text-[color:var(--color-accent)]"
+            >YourFolder</span
+          >
+        </h1>
+        <div class="flex items-center gap-4 text-sm">
+          <select
+            id="themeSelect"
+            class="glass rounded-full px-3 py-1 outline-none text-sm cursor-pointer appearance-none text-center"
+          >
+            <option value="system">💻 System</option>
+            <option value="light">☀️ Light</option>
+            <option value="dark">🌙 Dark</option>
+          </select>
+          <div class="flex gap-2">
+            <button
+              class="accent-btn w-6 h-6 rounded-full bg-blue-500 shadow-lg border-2"
+              data-color="#3b82f6"
+            ></button>
+            <button
+              class="accent-btn w-6 h-6 rounded-full bg-emerald-500 shadow-lg border-2"
+              data-color="#10b981"
+            ></button>
+            <button
+              class="accent-btn w-6 h-6 rounded-full bg-rose-500 shadow-lg border-2"
+              data-color="#f43f5e"
+            ></button>
+          </div>
+        </div>
+      </div>
+      <div class="max-w-4xl mx-auto mt-4 flex gap-2">
+        <button
+          class="tab-btn active flex-1 glass py-2 rounded-xl font-semibold bg-[color:var(--color-accent)] text-white"
+          data-target="home"
+        >
+          <i class="fa-solid fa-house mr-2"></i>Beranda
+        </button>
+        <button
+          class="tab-btn flex-1 glass py-2 rounded-xl font-semibold"
+          data-target="favorites"
+        >
+          <i class="fa-solid fa-heart mr-2"></i>Favorit
+        </button>
+      </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4">
+      <div
+        class="glass p-4 rounded-2xl mb-6 flex flex-col md:flex-row gap-4 items-center"
+      >
+        <div
+          class="flex flex-col sm:flex-row gap-2 w-full md:w-auto flex-shrink-0"
+        >
+          <button
+            id="folderBtn"
+            class="bg-[color:var(--color-accent)] text-white px-6 py-3 rounded-xl shadow-lg hover:opacity-90 transition font-medium w-full sm:w-auto"
+          >
+            <i class="fa-solid fa-folder-plus mr-2"></i>Tambah Folder Lokal
+          </button>
+          <button
+            title="Reset Folder"
+            id="resetFolderBtn"
+            class="hidden bg-red-500 text-white px-4 py-3 rounded-xl shadow-lg hover:opacity-90 transition"
+          >
+            <i class="fa-solid fa-trash"></i>
+          </button>
+          <button
+            title="Ganti Folder"
+            id="changeFolderBtn"
+            class="hidden bg-gray-500 dark:bg-gray-700 text-white px-4 py-3 rounded-xl shadow-lg hover:opacity-90 transition font-medium w-full sm:w-auto"
+          >
+            <i class="fa-solid fa-folder-tree"></i>
+            <span class="sm:hidden ml-2">Ganti Folder</span>
+          </button>
+        </div>
+
+        <div class="relative w-full">
+          <i
+            class="fa-solid fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+          ></i>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Cari lagu lokal atau server..."
+            class="w-full glass rounded-xl py-3 pl-12 pr-4 outline-none focus:ring-2 focus:ring-[color:var(--color-accent)] transition"
+          />
+        </div>
+      </div>
+
+      <div
+        id="mp3List"
+        class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"
+      >
+        <div class="col-span-full text-center py-10 opacity-60">
+          <i class="fa-solid fa-circle-notch fa-spin text-4xl mb-3"></i>
+          <p>Memuat aset...</p>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      $(document).ready(function () {
+        let serverFiles = [];
+        let localFiles = [];
+        let favorites = JSON.parse(localStorage.getItem("mp3favs")) || [];
+        let currentAudio = null;
+        let currentPlayingId = null;
+        let currentTab = "home";
+        let searchQuery = "";
+
+        // Toast Configuration
+        const Toast = Swal.mixin({
+          toast: true,
+          position: "top-end",
+          showConfirmButton: false,
+          timer: 2000,
+          timerProgressBar: true,
+        });
+
+        function formatTime(seconds) {
+          if (isNaN(seconds) || seconds === Infinity) return "00:00";
+          let m = Math.floor(seconds / 60);
+          let s = Math.floor(seconds % 60);
+          return (m < 10 ? "0" + m : m) + ":" + (s < 10 ? "0" + s : s);
+        }
+
+        // 1. UTILITAS INDEXED-DB
+        const dbName = "MelodyDB";
+        function initDB() {
+          return new Promise((resolve, reject) => {
+            let request = indexedDB.open(dbName, 1);
+            request.onupgradeneeded = (e) =>
+              e.target.result.createObjectStore("handles");
+            request.onsuccess = (e) => resolve(e.target.result);
+            request.onerror = (e) => reject(e);
+          });
+        }
+        async function saveHandle(handle) {
+          const db = await initDB();
+          const tx = db.transaction("handles", "readwrite");
+          tx.objectStore("handles").put(handle, "localMusicFolder");
+        }
+        async function getHandle() {
+          const db = await initDB();
+          return new Promise((resolve) => {
+            const req = db
+              .transaction("handles", "readonly")
+              .objectStore("handles")
+              .get("localMusicFolder");
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          });
+        }
+
+        // Fungsi untuk mereset folder
+        async function resetFolderLogic() {
+          Swal.fire({
+            title: "Apakah kamu yakin?",
+            text: "Aksi ini akan menghapus akses folder lokal dan mereset list musik. Pastikan kamu sudah memindahkan lagu penting ke folder lain jika perlu.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#ef4444",
+            cancelButtonColor: "#6b7280",
+            confirmButtonText: "Ya, Reset!",
+            cancelButtonText: "Batal",
+          }).then(async (result) => {
+            if (result.isConfirmed) {
+              const db = await initDB();
+              db.transaction("handles", "readwrite")
+                .objectStore("handles")
+                .delete("localMusicFolder");
+
+              localFiles = []; // Kosongkan data
+              currentPlayingId = null; // Hentikan audio jika sedang main
+              if (currentAudio) currentAudio.pause();
+
+              renderGrid(); // Refresh UI
+              resetFolderButtonUI(); // Kembalikan UI tombol ke awal
+              // alert("Folder berhasil di-reset.");
+              // Ganti alert("Gagal membuka folder."); jadi:
+              Swal.fire({
+                icon: "success",
+                title: "Berhasil!",
+                text: "Folder berhasil di-reset!",
+                confirmButtonColor: "#3b82f6", // Sesuaikan dengan accent color
+                background: "rgba(255, 255, 255, 0.9)", // Sesuaikan dengan tema glass kamu
+                backdrop: true,
+              });
+            }
+          });
+        }
+
+        // 2. CEK HANDLE SAAT LOAD SECARA PINTAR
+        async function checkSavedFolder() {
+          const handle = await getHandle();
+          if (handle) {
+            // Tampilkan tombol ganti folder karena memori path sudah ada
+            $("#changeFolderBtn")
+              .removeClass("hidden")
+              .off("click")
+              .on("click", requestNewFolder);
+            $("#resetFolderBtn")
+              .removeClass("hidden")
+              .off("click")
+              .on("click", resetFolderLogic); // Tambahkan ini
+
+            // Cek apakah browser mengizinkan akses otomatis tanpa klik
+            const perm = await handle.queryPermission({ mode: "read" });
+
+            if (perm === "granted") {
+              // AUTO-LOAD: Langsung proses tanpa ganti tombol jadi "Muat Ulang"
+              setFolderButtonActiveState();
+              await processHandle(handle, false);
+            } else {
+              // Butuh User Gesture: Ganti tombol jadi muat ulang
+              $("#folderBtn")
+                .html(
+                  '<i class="fa-solid fa-rotate-right mr-2"></i>Muat Ulang Folder',
+                )
+                .removeClass("bg-[color:var(--color-accent)]")
+                .addClass("bg-amber-500 text-white")
+                .off("click")
+                .on("click", async () => {
+                  let success = await processHandle(handle, true);
+                  if (success) setFolderButtonActiveState();
+                });
+              $("#resetFolderBtn")
+                .removeClass("hidden")
+                .off("click")
+                .on("click", resetFolderLogic); // Tambahkan ini
+            }
+          } else {
+            // Jika belum ada memori path
+            resetFolderButtonUI();
+          }
+        }
+
+        // UI Helpers
+        function setFolderButtonActiveState() {
+          $("#folderBtn")
+            .html(
+              '<i class="fa-solid fa-check-circle mr-2"></i>Folder Lokal Aktif',
+            )
+            .removeClass("bg-amber-500 bg-[color:var(--color-accent)]")
+            .addClass("bg-emerald-500 text-white")
+            .off("click"); // Matikan fungsi klik karena sudah aktif
+        }
+
+        function resetFolderButtonUI() {
+          $("#changeFolderBtn").addClass("hidden");
+          $("#resetFolderBtn").addClass("hidden"); // Tambahkan ini
+          $("#folderBtn")
+            .html(
+              '<i class="fa-solid fa-folder-plus mr-2"></i>Tambah Folder Lokal',
+            )
+            .removeClass("bg-amber-500 bg-emerald-500")
+            .addClass("bg-[color:var(--color-accent)] text-white")
+            .off("click")
+            .on("click", requestNewFolder);
+        }
+
+        // 3. LOGIKA FILE SYSTEM ACCESS API
+        async function requestNewFolder() {
+          try {
+            const handle = await window.showDirectoryPicker({ mode: "read" });
+            await saveHandle(handle);
+            $("#changeFolderBtn")
+              .removeClass("hidden")
+              .off("click")
+              .on("click", requestNewFolder);
+            $("#resetFolderBtn")
+              .removeClass("hidden")
+              .off("click")
+              .on("click", resetFolderLogic); // Tambahkan ini
+
+            let success = await processHandle(handle, true);
+            if (success) setFolderButtonActiveState();
+          } catch (e) {
+            console.log("Batal memilih folder.");
+            Swal.fire({
+              icon: "error",
+              title: "Oops...",
+              text: "Batal memilih folder.",
+              confirmButtonColor: "#3b82f6",
+              background: "rgba(255, 255, 255, 0.9)",
+              backdrop: true,
+            });
+          }
+        }
+
+        async function processHandle(handle, requestPermissionIfNeeded) {
+          try {
+            // Tampilkan Loading
+            $("#loadingOverlay").removeClass("hidden");
+            if (
+              (await handle.queryPermission({ mode: "read" })) !== "granted"
+            ) {
+              if (!requestPermissionIfNeeded) return false;
+              const permission = await handle.requestPermission({
+                mode: "read",
+              });
+              if (permission !== "granted") return false;
+            }
+
+            localFiles = [];
+            for await (const entry of handle.values()) {
+              if (
+                entry.kind === "file" &&
+                entry.name.toLowerCase().endsWith(".mp3")
+              ) {
+                const fileData = await entry.getFile();
+                localFiles.push({
+                  id: "loc_" + fileData.name.replace(/\s/g, "_"),
+                  name: fileData.name.replace(".mp3", ""),
+                  url: URL.createObjectURL(fileData),
+                  source: "Lokal",
+                });
+              }
+            }
+            renderGrid();
+            $("#loadingOverlay").addClass("hidden"); // Sembunyikan setelah sukses
+            return true;
+          } catch (e) {
+            $("#loadingOverlay").addClass("hidden"); // Sembunyikan jika error
+            Swal.fire({
+              icon: "error",
+              title: "Oops...",
+              text: "Gagal membaca folder. Mungkin folder dipindahkan atau dihapus.",
+              confirmButtonColor: "#3b82f6",
+              background: "rgba(255, 255, 255, 0.9)",
+              backdrop: true,
+            });
+            resetFolderButtonUI();
+            return false;
+          }
+        }
+
+        // 4. LOAD SERVER JSON
+        function loadServerData() {
+          let mockJsonData = [
+            {
+              id: "srv_1",
+              name: "Lofi Vibes (Server)",
+              url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+              source: "Server",
+            },
+            {
+              id: "srv_2",
+              name: "Acoustic (Server)",
+              url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
+              source: "Server",
+            },
+          ];
+          serverFiles = mockJsonData;
+          renderGrid();
+        }
+
+        // 5. RENDER GRID
+        function renderGrid() {
+          $("#mp3List").empty();
+          let allFiles = [...serverFiles, ...localFiles];
+
+          let filteredFiles = allFiles.filter((item) => {
+            let matchesSearch = item.name
+              .toLowerCase()
+              .includes(searchQuery.toLowerCase());
+            let matchesTab =
+              currentTab === "home" ? true : favorites.includes(item.id);
+            return matchesSearch && matchesTab;
+          });
+
+          if (filteredFiles.length === 0) {
+            $("#mp3List").html(
+              `<div class="col-span-full text-center py-10 opacity-60"><i class="fa-solid fa-compact-disc text-4xl mb-3"></i><p>Tidak ada lagu ditemukan.</p></div>`,
+            );
+            return;
+          }
+
+          filteredFiles.forEach((item) => {
+            let isFav = favorites.includes(item.id);
+            let isPlaying = currentPlayingId === item.id;
+            let badgeColor =
+              item.source === "Server"
+                ? "bg-blue-100 text-blue-700"
+                : "bg-amber-100 text-amber-700";
+
+            let timeString = "00:00 / 00:00";
+            if (isPlaying && currentAudio) {
+              timeString = `${formatTime(currentAudio.currentTime)} / ${formatTime(currentAudio.duration)}`;
+            }
+
+            let cardHtml = `
+                <div class="glass rounded-2xl p-4 flex flex-col justify-between items-center gap-4 transition hover:-translate-y-1 group relative">
+                    <div class="w-full flex justify-between items-start">
+                        <span class="text-[10px] font-bold px-2 py-1 rounded-full ${badgeColor}">${item.source}</span>
+                        <button class="fav-btn text-xl transition hover:scale-110 ${isFav ? "text-red-500" : "text-gray-300 dark:text-gray-600"}" data-id="${item.id}">
+                            <i class="${isFav ? "fa-solid" : "fa-regular"} fa-heart"></i>
+                        </button>
+                    </div>
+                    <h3 class="font-medium text-center line-clamp-2 w-full px-2">${item.name}</h3>
+                    <div id="timer-${item.id}" class="time-display ${isPlaying ? "" : "hidden"} text-[11px] font-mono font-medium text-gray-700 dark:text-gray-200 bg-white/40 dark:bg-gray-800/40 px-3 py-1 rounded-full shadow-inner border border-white/20">
+                        ${timeString}
+                    </div>
+                    <button class="btn-play w-14 h-14 rounded-full bg-[color:var(--color-accent)] text-white flex items-center justify-center text-xl shadow-lg ${isPlaying ? "playing-animation" : ""}" data-id="${item.id}" data-url="${item.url}">
+                        <i class="fa-solid ${isPlaying ? "fa-pause" : "fa-play"} ml-${isPlaying ? "0" : "1"}"></i>
+                    </button>
+                </div>
+            `;
+            $("#mp3List").append(cardHtml);
+          });
+        }
+
+        // 6. UI INTERACTIONS
+        $(document).on("click", ".btn-play", function () {
+          let id = $(this).data("id");
+          let url = $(this).data("url");
+
+          if (currentPlayingId === id) {
+            if (currentAudio.paused) {
+              currentAudio.play();
+              $(this)
+                .addClass("playing-animation")
+                .html('<i class="fa-solid fa-pause"></i>');
+            } else {
+              currentAudio.pause();
+              $(this)
+                .removeClass("playing-animation")
+                .html('<i class="fa-solid fa-play ml-1"></i>');
+            }
+          } else {
+            if (currentAudio) {
+              currentAudio.pause();
+              currentAudio.currentTime = 0;
+              $(currentAudio).off("timeupdate loadedmetadata");
+            }
+            $(".btn-play")
+              .removeClass("playing-animation")
+              .html('<i class="fa-solid fa-play ml-1"></i>');
+            $(".time-display").addClass("hidden").text("00:00 / 00:00");
+
+            currentPlayingId = id;
+            currentAudio = new Audio(url);
+            $(`#timer-${id}`).removeClass("hidden");
+
+            $(currentAudio).on("loadedmetadata", function () {
+              $(`#timer-${id}`).text(`00:00 / ${formatTime(this.duration)}`);
+            });
+            $(currentAudio).on("timeupdate", function () {
+              $(`#timer-${id}`).text(
+                `${formatTime(this.currentTime)} / ${formatTime(this.duration)}`,
+              );
+            });
+
+            currentAudio.play();
+            $(this)
+              .addClass("playing-animation")
+              .html('<i class="fa-solid fa-pause"></i>');
+            currentAudio.onended = () => {
+              currentPlayingId = null;
+              renderGrid();
+            };
+          }
+        });
+
+        $(document).on("click", ".fav-btn", function () {
+          let id = $(this).data("id");
+          let idx = favorites.indexOf(id);
+          if (idx === -1) {
+            favorites.push(id);
+            Toast.fire({ icon: "success", title: "Ditambahkan ke Favorit" });
+          } else {
+            favorites.splice(idx, 1);
+            Toast.fire({ icon: "info", title: "Dihapus dari Favorit" });
+          }
+          localStorage.setItem("mp3favs", JSON.stringify(favorites));
+          renderGrid();
+        });
+
+        $("#searchInput").on("input", function () {
+          searchQuery = $(this).val();
+          renderGrid();
+        });
+
+        $(".tab-btn").on("click", function () {
+          $(".tab-btn")
+            .removeClass("bg-[color:var(--color-accent)] text-white")
+            .addClass("text-gray-800 dark:text-gray-100");
+          $(this)
+            .addClass("bg-[color:var(--color-accent)] text-white")
+            .removeClass("text-gray-800 dark:text-gray-100");
+          currentTab = $(this).data("target");
+          renderGrid();
+        });
+
+        // THEME & ACCENT
+        $("#themeSelect").val(localStorage.getItem("theme") || "system");
+        function applyTheme(t) {
+          $("html").toggleClass(
+            "dark",
+            t === "system"
+              ? window.matchMedia &&
+                  window.matchMedia("(prefers-color-scheme: dark)").matches
+              : t === "dark",
+          );
+        }
+        $("#themeSelect").on("change", function () {
+          let st = $(this).val();
+          localStorage.setItem("theme", st);
+          applyTheme(st);
+        });
+
+        $(".accent-btn").on("click", function () {
+          let color = $(this).data("color");
+          $(":root").css("--color-accent", color);
+          let rgb = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(color);
+          if (rgb) {
+            $(":root").css(
+              "--color-accent-rgb",
+              `${parseInt(rgb[1], 16)}, ${parseInt(rgb[2], 16)}, ${parseInt(rgb[3], 16)}`,
+            );
+          }
+          $(".accent-btn").removeClass(
+            "border-white dark:border-gray-300 scale-110",
+          );
+          $(this).addClass("border-white dark:border-gray-300 scale-110");
+          localStorage.setItem("accentColor", color);
+        });
+
+        let savedAccentColor = localStorage.getItem("accentColor");
+        if (savedAccentColor) {
+          $(`.accent-btn[data-color="${savedAccentColor}"]`).trigger("click");
+        } else {
+          $(".accent-btn").first().trigger("click");
+        }
+
+        // INITIALIZE
+        loadServerData();
+        checkSavedFolder();
+      });
+    </script>
+  </body>
+</html>
